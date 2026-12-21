@@ -40,19 +40,29 @@ class Window:
                   font=("Segoe UI", 10, "bold")).pack(side="right")
         self.status = tk.Label(root, bg=BG, fg=INK, font=("Segoe UI", 11, "bold"))
         self.status.pack(anchor="w", padx=24)
-        tk.Label(root, text="ЛКМ — открыть     •     ПКМ — отметить     •     F2 — заново",
-                 bg=BG, fg="#46655f", font=("Segoe UI", 10)).pack(side="bottom", pady=9)
+        # Подсказка по управлению игрой.
+        tk.Label(
+            root,
+            text="ЛКМ — открыть   •   ПКМ — отметить пустую клетку   •   F2 — заново",
+            bg=BG,
+            fg="#46655f",
+            font=("Segoe UI", 10)
+        ).pack(side="bottom", pady=9)
         self.board = tk.Canvas(root, bg=BG, highlightthickness=0)
         self.board.pack(fill="both", expand=True, padx=12)
         self.board.bind("<Configure>", self.render)
-        self.board.bind("<Button-1>", self.click)
-        self.board.bind("<Button-3>", self.click)
+        # Привязываем кнопки мыши к обработчику нажатий.
+        self.board.bind("<Button-1>", self.click)  # Левая кнопка
+        self.board.bind("<Button-3>", self.click)  # Правая кнопка
         root.bind("<F2>", self.restart)
         self.restart()
 
     def restart(self, event=None):
         self.game = Game(RULES)
-        self.marks = set()
+        # Пользовательские отметки на игровом поле.
+        # Ключ — координаты клетки (строка, столбец).
+        # Значение — тип отметки: "×" или "?".
+        self.marks = {}
         self.render()
 
     def layout(self):
@@ -62,17 +72,40 @@ class Window:
         return (w-length+22)//2, (h-length+22)//2, step
 
     def click(self, event):
+        """Обрабатывает нажатия кнопок мыши на игровом поле."""
+
+        # Получаем положение игрового поля и размер клетки.
         x, y, step = self.layout()
-        row, col = (event.y-y)//step, (event.x-x)//step
+
+        # Преобразуем координаты курсора в индексы строки и столбца.
+        row, col = (event.y - y) // step, (event.x - x) // step
         cell = row, col
+
+        # Игнорируем нажатия за пределами игрового поля.
         if not (0 <= row < RULES.size and 0 <= col < RULES.size):
             return
+
+        # Игнорируем нажатия после победы и на открытых клетках.
         if self.game.won or cell in self.game.opened:
             return
-        if event.num == 3:
-            self.marks.symmetric_difference_update({cell})
-        elif cell not in self.marks:
-            self.game.probe(cell)
+
+        # Левая кнопка мыши — открыть клетку.
+        if event.num == 1:
+            if cell not in self.marks:
+                self.game.probe(cell)
+
+        # Правая кнопка мыши — отметить пустую клетку.
+        elif event.num == 3:
+
+            # Если отметка уже установлена, снимаем её.
+            if cell in self.marks:
+                del self.marks[cell]
+
+            # Иначе устанавливаем отметку.
+            else:
+                self.marks[cell] = "×"
+
+        # Перерисовываем игровое поле.
         self.render()
 
     def render(self, event=None):
@@ -100,7 +133,11 @@ class Window:
                     label = str(result.signal)
                     color = GREEN if result.signal else "#879d96"
                 elif cell in self.marks:
-                    label, color, fill = "?", ORANGE, "#fbe9c9"
+
+                    # Клетка, отмеченная игроком как пустая.
+                    label = self.marks[cell]
+                    color = "#8a9691"
+                    fill = "#e8ece9"
                 canvas.create_rectangle(x+1, y+1, x+step-1, y+step-1, fill=fill, width=0)
                 cx, cy = x+step/2, y+step/2
                 if result and result.caught:
