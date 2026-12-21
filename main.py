@@ -43,7 +43,7 @@ class Window:
         # Подсказка по управлению игрой.
         tk.Label(
             root,
-            text="ЛКМ — открыть   •   ПКМ — отметить пустую клетку   •   F2 — заново",
+            text="ЛКМ — открыть   •   ПКМ — ×   •   СКМ — группа ×   •   F2 — заново",
             bg=BG,
             fg="#46655f",
             font=("Segoe UI", 10)
@@ -53,6 +53,7 @@ class Window:
         self.board.bind("<Configure>", self.render)
         # Привязываем кнопки мыши к обработчику нажатий.
         self.board.bind("<Button-1>", self.click)  # Левая кнопка
+        self.board.bind("<Button-2>", self.click)  # Средняя кнопка
         self.board.bind("<Button-3>", self.click)  # Правая кнопка
         root.bind("<F2>", self.restart)
         self.restart()
@@ -85,12 +86,26 @@ class Window:
         if not (0 <= row < RULES.size and 0 <= col < RULES.size):
             return
 
-        # Игнорируем нажатия после победы и на открытых клетках.
-        if self.game.won or cell in self.game.opened:
+        # После победы любые действия с полем запрещены.
+        if self.game.won:
+            return
+
+        # Средняя кнопка мыши — групповая расстановка крестиков.
+        if event.num == 2:
+
+            # Получаем множество заведомо пустых клеток.
+            empty_cells = self.game.confirmed_empty_cells(cell)
+
+            # Устанавливаем крестики во всех полученных клетках.
+            for position in empty_cells:
+                self.marks[position] = "×"
+
+        # Для остальных кнопок игнорируем открытые клетки.
+        elif cell in self.game.opened:
             return
 
         # Левая кнопка мыши — открыть клетку.
-        if event.num == 1:
+        elif event.num == 1:
             if cell not in self.marks:
                 self.game.probe(cell)
 

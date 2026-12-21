@@ -60,6 +60,76 @@ class Game:
     def won(self):
         return self.found == self.rules.count
 
+    def visible_cells(self, cell: Cell) -> set[Cell]:
+        """Возвращает множество клеток, видимых из заданной клетки."""
+
+        # Проверяем корректность координат.
+        self._check(cell)
+
+        row, col = cell
+        size = self.rules.size
+
+        # Множество видимых клеток.
+        visible = set()
+
+        # Перебираем все восемь направлений.
+        for dr, dc in (
+            (-1, -1),  # Вверх-влево
+            (-1,  0),  # Вверх
+            (-1,  1),  # Вверх-вправо
+            ( 0, -1),  # Влево
+            ( 0,  1),  # Вправо
+            ( 1, -1),  # Вниз-влево
+            ( 1,  0),  # Вниз
+            ( 1,  1),  # Вниз-вправо
+        ):
+            # Начинаем с соседней клетки.
+            r = row + dr
+            c = col + dc
+
+            # Двигаемся до границы игрового поля.
+            while 0 <= r < size and 0 <= c < size:
+                visible.add((r, c))
+
+                r += dr
+                c += dc
+
+        return visible
+
+    def confirmed_empty_cells(self, cell: Cell) -> set[Cell]:
+        """Возвращает множество заведомо пустых закрытых клеток."""
+
+        # Проверяем корректность координат.
+        self._check(cell)
+
+        # Получаем результат открытия выбранной клетки.
+        result = self.opened.get(cell)
+
+        # Если клетка ещё не открыта или в ней найдена лиса,
+        # групповая расстановка отметок невозможна.
+        if result is None or result.caught > 0:
+            return set()
+
+        # Получаем все видимые клетки.
+        visible = self.visible_cells(cell)
+
+        # Подсчитываем количество уже найденных лис
+        # на горизонтали, вертикали и обеих диагоналях.
+        found = sum(
+            self.opened[position].caught
+            for position in visible
+            if position in self.opened
+        )
+
+        # Если найдены не все видимые лисы,
+        # оснований для расстановки отметок нет.
+        if found != result.signal:
+            return set()
+
+        # Исключаем из множества видимых клеток
+        # все ранее открытые клетки.
+        return visible.difference(self.opened)
+
     def probe(self, cell):
         """Повторное открытие возвращает тот же ответ и не добавляет ход."""
         self._check(cell)

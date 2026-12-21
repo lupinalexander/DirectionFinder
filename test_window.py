@@ -110,3 +110,74 @@ class WindowTests(unittest.TestCase):
 
         self.ui.restart()
         self.assertFalse(self.ui.marks)
+
+    def test_group_marks_zero(self):
+        """Проверяем групповую расстановку крестиков по нулю."""
+
+        # Размещаем всех лис вне линий видимости клетки (0, 0).
+        self.ui.game = Game(
+            RULES,
+            positions=[(1, 2)] * RULES.count
+        )
+
+        # Открываем верхнюю левую клетку.
+        self.click(1)
+
+        # Проверяем, что получили ноль.
+        self.assertEqual(self.ui.game.opened[(0, 0)].signal, 0)
+
+        # Нажимаем среднюю кнопку мыши.
+        self.click(2)
+
+        # На поле 10×10 из угла видны 27 клеток.
+        self.assertEqual(len(self.ui.marks), 27)
+
+        # Проверяем, что все отметки являются крестиками.
+        self.assertEqual(set(self.ui.marks.values()), {"×"})
+
+        # Количество ходов не должно измениться.
+        self.assertEqual(len(self.ui.game.opened), 1)
+
+        # Повторное нажатие не должно снимать отметки.
+        previous_marks = self.ui.marks.copy()
+        self.click(2)
+        self.assertEqual(self.ui.marks, previous_marks)
+
+        # Проверяем возможность снять один крестик вручную.
+        self.click(3, 0, 1)
+        self.assertNotIn((0, 1), self.ui.marks)
+        self.assertEqual(len(self.ui.marks), 26)
+
+    def test_group_marks_nonzero(self):
+        """Проверяем групповую расстановку по ненулевому показанию."""
+
+        # Две лисы видны из верхней левой клетки.
+        # Остальные находятся вне линий видимости.
+        self.ui.game = Game(
+            RULES,
+            positions=[(0, 2)] * 2 + [(1, 2)] * (RULES.count - 2)
+        )
+
+        # Открываем верхнюю левую клетку.
+        self.click(1)
+        self.assertEqual(self.ui.game.opened[(0, 0)].signal, 2)
+
+        # Пока лисы не найдены, крестики не устанавливаются.
+        self.click(2)
+        self.assertFalse(self.ui.marks)
+
+        # Находим сразу двух лис.
+        self.click(1, 0, 2)
+        self.assertEqual(self.ui.game.found, 2)
+
+        # Повторно нажимаем СКМ на клетку с двойкой.
+        self.click(2)
+
+        # Из 27 видимых клеток одна уже открыта.
+        self.assertEqual(len(self.ui.marks), 26)
+
+        # Клетка с найденными лисами не должна быть отмечена.
+        self.assertNotIn((0, 2), self.ui.marks)
+
+        # Групповая расстановка не расходует ход.
+        self.assertEqual(len(self.ui.game.opened), 2)
