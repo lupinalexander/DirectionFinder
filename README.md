@@ -1,4 +1,4 @@
-# FoxHunt · Охота на лис
+# Direction Finder · Охота на лис
 
 Логическая игра для Windows на Python и Tkinter. Версия 0.1.0.
 
