@@ -55,15 +55,31 @@ class Window:
         self.board.bind("<Button-1>", self.click)  # Левая кнопка
         self.board.bind("<Button-2>", self.click)  # Средняя кнопка
         self.board.bind("<Button-3>", self.click)  # Правая кнопка
+
+        # Отслеживаем перемещение курсора по игровому полю.
+        self.board.bind("<Motion>", self.mouse_move)
+
+        # Отслеживаем выход курсора за пределы холста.
+        self.board.bind("<Leave>", self.mouse_leave)        
         root.bind("<F2>", self.restart)
         self.restart()
 
     def restart(self, event=None):
+        """Начинает новую партию."""
+
+        # Создаём новую игру.
         self.game = Game(RULES)
+
         # Пользовательские отметки на игровом поле.
         # Ключ — координаты клетки (строка, столбец).
-        # Значение — тип отметки: "×" или "?".
+        # Значение — символ отметки.
         self.marks = {}
+
+        # Клетка, над которой находится курсор мыши.
+        # None означает отсутствие подсветки.
+        self.hovered_cell = None
+
+        # Перерисовываем игровое поле.
         self.render()
 
     def layout(self):
@@ -71,6 +87,36 @@ class Window:
         step = max(1, (min(w, h) - 28) // RULES.size)
         length = step * RULES.size
         return (w-length+22)//2, (h-length+22)//2, step
+
+    def mouse_move(self, event):
+        """Обрабатывает перемещение курсора по игровому полю."""
+
+        # Получаем положение игрового поля и размер клетки.
+        x, y, step = self.layout()
+
+        # Преобразуем координаты курсора в индексы строки и столбца.
+        row = (event.y - y) // step
+        col = (event.x - x) // step
+
+        # Проверяем, находится ли курсор внутри игрового поля.
+        if 0 <= row < RULES.size and 0 <= col < RULES.size:
+            cell = (row, col)
+        else:
+            cell = None
+
+        # Перерисовываем поле только при смене клетки.
+        if cell != self.hovered_cell:
+            self.hovered_cell = cell
+            self.render()
+
+    def mouse_leave(self, event):
+        """Убирает подсветку при выходе курсора за пределы холста."""
+
+        # Если подсветка активна, отключаем её.
+        if self.hovered_cell is not None:
+            self.hovered_cell = None
+            self.render()
+
 
     def click(self, event):
         """Обрабатывает нажатия кнопок мыши на игровом поле."""
@@ -132,6 +178,11 @@ class Window:
         left, top, step = self.layout()
         if step < 5:
             return
+        # Определяем множество клеток, подлежащих подсветке.
+        if self.hovered_cell is not None:
+            highlighted_cells = self.game.visible_cells(self.hovered_cell)
+        else:
+            highlighted_cells = set()
         for i in range(RULES.size):
             offset = (i + .5) * step
             for x, y in ((left+offset, top-13), (left-14, top+offset)):
@@ -153,7 +204,44 @@ class Window:
                     label = self.marks[cell]
                     color = "#8a9691"
                     fill = "#e8ece9"
-                canvas.create_rectangle(x+1, y+1, x+step-1, y+step-1, fill=fill, width=0)
+                                # По умолчанию рамка у клетки отсутствует.
+                outline = ""
+                border_width = 0
+
+                # Выделяем клетку непосредственно под курсором.
+                if cell == self.hovered_cell:
+                    outline = "#218c74"
+                    border_width = 3
+
+                # Подсвечиваем горизонталь, вертикаль и диагонали.
+                elif cell in highlighted_cells:
+
+                    # Открытая клетка с числовым показанием.
+                    if result and not result.caught:
+                        fill = "#e0f4fa"
+
+                    # Клетка с найденной лисой.
+                    elif result and result.caught:
+                        fill = "#ffc98a"
+
+                    # Клетка, отмеченная крестиком.
+                    elif cell in self.marks:
+                        fill = "#d5e5e9"
+
+                    # Закрытая клетка без отметок.
+                    else:
+                        fill = "#a8dceb"
+
+                # Рисуем клетку с учётом подсветки.
+                canvas.create_rectangle(
+                    x + 1,
+                    y + 1,
+                    x + step - 1,
+                    y + step - 1,
+                    fill=fill,
+                    outline=outline,
+                    width=border_width
+                )
                 cx, cy = x+step/2, y+step/2
                 if result and result.caught:
                     draw_fox(canvas, cx, cy, step/48)

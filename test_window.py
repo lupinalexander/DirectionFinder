@@ -181,3 +181,64 @@ class WindowTests(unittest.TestCase):
 
         # Групповая расстановка не расходует ход.
         self.assertEqual(len(self.ui.game.opened), 2)
+
+    def test_hover(self):
+        """Проверяем определение клетки под курсором мыши."""
+
+        # Получаем координаты игрового поля.
+        x, y, step = self.ui.layout()
+
+        # Имитируем перемещение курсора в клетку (5, 4).
+        self.ui.board.event_generate(
+            "<Motion>",
+            x=x + 4 * step + step // 2,
+            y=y + 5 * step + step // 2
+        )
+
+        # Проверяем правильность определения координат.
+        self.assertEqual(self.ui.hovered_cell, (5, 4))
+
+        # Перемещение курсора не должно расходовать ходы.
+        self.assertFalse(self.ui.game.opened)
+
+        # Перемещение курсора не должно устанавливать отметки.
+        self.assertFalse(self.ui.marks)
+
+    def test_hover_leave(self):
+        """Проверяем отключение подсветки при выходе курсора."""
+
+        # Получаем координаты игрового поля.
+        x, y, step = self.ui.layout()
+
+        # Перемещаем курсор в верхнюю левую клетку.
+        self.ui.board.event_generate(
+            "<Motion>",
+            x=x + step // 2,
+            y=y + step // 2
+        )
+
+        self.assertEqual(self.ui.hovered_cell, (0, 0))
+
+        # Перемещаем курсор за пределы игрового поля,
+        # но остаёмся внутри холста.
+        self.ui.board.event_generate(
+            "<Motion>",
+            x=0,
+            y=0
+        )
+
+        self.assertIsNone(self.ui.hovered_cell)
+
+        # Возвращаем курсор на игровое поле.
+        self.ui.board.event_generate(
+            "<Motion>",
+            x=x + step // 2,
+            y=y + step // 2
+        )
+
+        self.assertEqual(self.ui.hovered_cell, (0, 0))
+
+        # Имитируем выход курсора за пределы холста.
+        self.ui.board.event_generate("<Leave>")
+
+        self.assertIsNone(self.ui.hovered_cell)        
