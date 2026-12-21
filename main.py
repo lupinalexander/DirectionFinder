@@ -1,0 +1,121 @@
+"""Охота на лис. Оконный интерфейс для Windows."""
+import tkinter as tk
+from game import Game, Rules
+
+RULES = Rules()
+BG, INK, GREEN = "#f6f4eb", "#163f38", "#216454"
+ORANGE = "#c44b19"
+
+
+def draw_fox(canvas, x, y, scale):
+    """Рисуем мордочку лисы относительно центра клетки."""
+    def polygon(color, *points):
+        coords = [(x if i % 2 == 0 else y) + scale * n for i, n in enumerate(points)]
+        canvas.create_polygon(*coords, fill=color)
+
+    polygon("#ee6725", -16,-16, -5,-10, 5,-10, 16,-16, 14,4, 0,16, -14,4)
+    polygon("#fff1d6", -14,4, -5,4, 0,10, 5,4, 14,4, 0,16)
+    for dx in (-6, 6):
+        polygon(INK, dx-2,-2, dx+2,-2, dx,2)
+    polygon(INK, -3,10, 3,10, 0,14)
+
+
+class Window:
+    def __init__(self, root):
+        self.root = root
+        root.title("Охота на лис")
+        root.configure(bg=BG)
+        root.minsize(430, 510)
+        side = min(650, root.winfo_screenheight() - 225)
+        root.geometry(f"{side}x{side+120}")
+        top = tk.Frame(root, bg=BG)
+        top.pack(fill="x", padx=20, pady=(14, 4))
+        logo = tk.Canvas(top, width=43, height=43, bg=BG, highlightthickness=0)
+        logo.pack(side="left")
+        draw_fox(logo, 20, 21, 1.2)
+        tk.Label(top, text="Охота на лис", font=("Segoe UI", 17, "bold"),
+                 fg=INK, bg=BG).pack(side="left", padx=5)
+        tk.Button(top, text="Новая игра", command=self.restart, bg=GREEN,
+                  fg="white", relief="flat", cursor="hand2", padx=12, pady=5,
+                  font=("Segoe UI", 10, "bold")).pack(side="right")
+        self.status = tk.Label(root, bg=BG, fg=INK, font=("Segoe UI", 11, "bold"))
+        self.status.pack(anchor="w", padx=24)
+        tk.Label(root, text="ЛКМ — открыть     •     ПКМ — отметить     •     F2 — заново",
+                 bg=BG, fg="#46655f", font=("Segoe UI", 10)).pack(side="bottom", pady=9)
+        self.board = tk.Canvas(root, bg=BG, highlightthickness=0)
+        self.board.pack(fill="both", expand=True, padx=12)
+        self.board.bind("<Configure>", self.render)
+        self.board.bind("<Button-1>", self.click)
+        self.board.bind("<Button-3>", self.click)
+        root.bind("<F2>", self.restart)
+        self.restart()
+
+    def restart(self, event=None):
+        self.game = Game(RULES)
+        self.marks = set()
+        self.render()
+
+    def layout(self):
+        w, h = self.board.winfo_width(), self.board.winfo_height()
+        step = max(1, (min(w, h) - 28) // RULES.size)
+        length = step * RULES.size
+        return (w-length+22)//2, (h-length+22)//2, step
+
+    def click(self, event):
+        x, y, step = self.layout()
+        row, col = (event.y-y)//step, (event.x-x)//step
+        cell = row, col
+        if not (0 <= row < RULES.size and 0 <= col < RULES.size):
+            return
+        if self.game.won or cell in self.game.opened:
+            return
+        if event.num == 3:
+            self.marks.symmetric_difference_update({cell})
+        elif cell not in self.marks:
+            self.game.probe(cell)
+        self.render()
+
+    def render(self, event=None):
+        game, canvas = self.game, self.board
+        message = "Победа! Все лисы найдены" if game.won else f"Найдено лис   {game.found} / {RULES.count}"
+        self.status.config(text=f"{message}      •      Ходов   {len(game.opened)}",
+                           fg=ORANGE if game.won else INK)
+        canvas.delete("all")
+        left, top, step = self.layout()
+        if step < 5:
+            return
+        for i in range(RULES.size):
+            offset = (i + .5) * step
+            for x, y in ((left+offset, top-13), (left-14, top+offset)):
+                canvas.create_text(x, y, text=str(i+1), fill=GREEN, font=("Segoe UI", 10))
+        for row in range(RULES.size):
+            for col in range(RULES.size):
+                cell = row, col
+                result = game.opened.get(cell)
+                x, y = left + col*step, top + row*step
+                fill = "#d6e5db" if (row+col)%2 else "#cddfd4"
+                label, color = "", INK
+                if result:
+                    fill = "#ffdfb8" if result.caught else "#ffffff"
+                    label = str(result.signal)
+                    color = GREEN if result.signal else "#879d96"
+                elif cell in self.marks:
+                    label, color, fill = "?", ORANGE, "#fbe9c9"
+                canvas.create_rectangle(x+1, y+1, x+step-1, y+step-1, fill=fill, width=0)
+                cx, cy = x+step/2, y+step/2
+                if result and result.caught:
+                    draw_fox(canvas, cx, cy, step/48)
+                    if result.caught > 1:
+                        radius = step * .24
+                        canvas.create_oval(cx-radius, cy-radius, cx+radius, cy+radius, fill=INK, width=0)
+                        canvas.create_text(cx, cy, text=str(result.caught), fill="white",
+                                           font=("Segoe UI", -int(step*.38), "bold"))
+                elif label:
+                    canvas.create_text(cx, cy, text=label, fill=color,
+                                       font=("Segoe UI", -int(step*.45), "bold"))
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    Window(root)
+    root.mainloop()
