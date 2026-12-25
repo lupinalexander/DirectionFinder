@@ -1,0 +1,73 @@
+name: Build Windows EXE
+
+on:
+  # Ручной запуск сборки.
+  workflow_dispatch:
+
+  # Автоматическая сборка при отправке тега версии.
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    env:
+      PYTHONIOENCODING: "utf-8"
+
+    steps:
+
+      # Получаем исходный код проекта.
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      # Устанавливаем Python.
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          architecture: 'x64'
+
+      # Запускаем автоматические тесты.
+      - name: Run unit tests
+        run: python -m unittest -v
+
+      # Устанавливаем средство сборки EXE.
+      - name: Install PyInstaller
+        run: python -m pip install pyinstaller==6.22.3
+
+      # Получаем номер версии из version.py.
+      - name: Get application version
+        shell: pwsh
+        run: |
+          $version = python -c "from version import __version__; print(__version__)"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$') {
+            throw "Invalid application version"
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Git tag does not match application version"
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      # Собираем исполняемый файл.
+      - name: Build executable
+        run: >
+          python -m PyInstaller
+          --onefile
+          --windowed
+          --name DirectionFinder-${{ env.VERSION }}-win64
+          main.py
+
+      # Сохраняем результат сборки для скачивания.
+      - name: Upload executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: DirectionFinder-${{ env.VERSION }}-win64
+          path: dist/DirectionFinder-${{ env.VERSION }}-win64.exe
+          if-no-files-found: error
+          retention-days: 30

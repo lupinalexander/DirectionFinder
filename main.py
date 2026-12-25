@@ -1,6 +1,7 @@
 """Охота на лис. Оконный интерфейс для Windows."""
 import tkinter as tk
 from game import Game, Rules
+from version import __version__
 
 RULES = Rules()
 BG, INK, GREEN = "#f6f4eb", "#163f38", "#216454"
@@ -23,7 +24,8 @@ def draw_fox(canvas, x, y, scale):
 class Window:
     def __init__(self, root):
         self.root = root
-        root.title("Охота на лис")
+        # Устанавливаем заголовок окна с номером версии.
+        root.title(f"Охота на лис — {__version__}")
         root.configure(bg=BG)
         root.minsize(430, 510)
         side = min(650, root.winfo_screenheight() - 225)
