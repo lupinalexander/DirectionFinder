@@ -96,8 +96,8 @@ class Game:
 
         return visible
 
-    def confirmed_empty_cells(self, cell: Cell) -> set[Cell]:
-        """Возвращает множество заведомо пустых закрытых клеток."""
+    def is_signal_resolved(self, cell: Cell) -> bool:
+        """Проверяет, найдены ли все лисы, видимые из числовой клетки."""
 
         # Проверяем корректность координат.
         self._check(cell)
@@ -105,12 +105,12 @@ class Game:
         # Получаем результат открытия выбранной клетки.
         result = self.opened.get(cell)
 
-        # Если клетка ещё не открыта или в ней найдена лиса,
-        # групповая расстановка отметок невозможна.
+        # Закрытая клетка или клетка с найденной лисой
+        # не содержит доступного игроку числового показания.
         if result is None or result.caught > 0:
-            return set()
+            return False
 
-        # Получаем все видимые клетки.
+        # Получаем множество всех видимых клеток.
         visible = self.visible_cells(cell)
 
         # Подсчитываем количество уже найденных лис
@@ -121,13 +121,22 @@ class Game:
             if position in self.opened
         )
 
+        # Сравниваем количество найденных лис
+        # с исходным показанием клетки.
+        return found == result.signal
+
+    def confirmed_empty_cells(self, cell: Cell) -> set[Cell]:
+        """Возвращает множество заведомо пустых закрытых клеток."""
+
         # Если найдены не все видимые лисы,
-        # оснований для расстановки отметок нет.
-        if found != result.signal:
+        # оснований для групповой расстановки отметок нет.
+        if not self.is_signal_resolved(cell):
             return set()
 
-        # Исключаем из множества видимых клеток
-        # все ранее открытые клетки.
+        # Получаем множество всех видимых клеток.
+        visible = self.visible_cells(cell)
+
+        # Исключаем все ранее открытые клетки.
         return visible.difference(self.opened)
 
     def probe(self, cell):

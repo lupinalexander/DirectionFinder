@@ -197,9 +197,19 @@ class Window:
                 fill = "#d6e5db" if (row+col)%2 else "#cddfd4"
                 label, color = "", INK
                 if result:
+
+                    # Определяем цвет фона открытой клетки.
                     fill = "#ffdfb8" if result.caught else "#ffffff"
+
+                    # Сохраняем исходное числовое показание.
                     label = str(result.signal)
-                    color = GREEN if result.signal else "#879d96"
+
+                    # Приглушаем числа, для которых уже найдены
+                    # все видимые из данной клетки лисы.
+                    if game.is_signal_resolved(cell):
+                        color = "#879d96"
+                    else:
+                        color = GREEN
                 elif cell in self.marks:
 
                     # Клетка, отмеченная игроком как пустая.

@@ -189,3 +189,90 @@ class GameTests(unittest.TestCase):
 
         # Групповая расстановка по клетке с лисой недоступна.
         self.assertEqual(game.confirmed_empty_cells((0, 0)), set())
+
+    def test_signal_resolved_zero(self):
+        """Проверяем, что нулевое показание сразу считается закрытым."""
+
+        game = Game(Rules(3, 1), positions=[(1, 2)])
+
+        game.probe((0, 0))
+
+        self.assertTrue(game.is_signal_resolved((0, 0)))
+
+    def test_signal_resolved_single(self):
+        """Проверяем закрытие единицы после обнаружения лисы."""
+
+        game = Game(Rules(3, 2), positions=[
+            (0, 2), (1, 2)
+        ])
+
+        # Открываем клетку с показанием 1.
+        game.probe((0, 0))
+
+        # Лиса ещё не найдена.
+        self.assertFalse(game.is_signal_resolved((0, 0)))
+
+        # Находим видимую лису.
+        game.probe((0, 2))
+
+        # Теперь показание должно считаться закрытым.
+        self.assertTrue(game.is_signal_resolved((0, 0)))
+
+    def test_signal_resolved_multiple(self):
+        """Проверяем последовательное обнаружение нескольких лис."""
+
+        game = Game(Rules(5, 4), positions=[
+            (0, 3), (3, 0), (4, 4), (1, 2)
+        ])
+
+        # Открываем клетку с показанием 3.
+        game.probe((0, 0))
+
+        self.assertFalse(game.is_signal_resolved((0, 0)))
+
+        # Находим первую видимую лису.
+        game.probe((0, 3))
+        self.assertFalse(game.is_signal_resolved((0, 0)))
+
+        # Находим вторую видимую лису.
+        game.probe((3, 0))
+        self.assertFalse(game.is_signal_resolved((0, 0)))
+
+        # Находим третью видимую лису.
+        game.probe((4, 4))
+        self.assertTrue(game.is_signal_resolved((0, 0)))
+
+        # При этом сама партия ещё не завершена.
+        self.assertFalse(game.won)
+
+    def test_signal_resolved_group(self):
+        """Проверяем закрытие показания при нахождении группы лис."""
+
+        game = Game(Rules(3, 3), positions=[
+            (2, 2), (2, 2), (1, 2)
+        ])
+
+        game.probe((0, 0))
+
+        self.assertFalse(game.is_signal_resolved((0, 0)))
+
+        # Одним ходом находим двух лис.
+        game.probe((2, 2))
+
+        self.assertTrue(game.is_signal_resolved((0, 0)))
+
+    def test_signal_resolved_unavailable(self):
+        """Проверяем неоткрытую клетку и клетку с найденной лисой."""
+
+        game = Game(Rules(5, 2), positions=[
+            (0, 0), (3, 4)
+        ])
+
+        # Клетка ещё не открыта.
+        self.assertFalse(game.is_signal_resolved((0, 0)))
+
+        # Открываем клетку с лисой.
+        game.probe((0, 0))
+
+        # Клетка с лисой не является числовой.
+        self.assertFalse(game.is_signal_resolved((0, 0)))
